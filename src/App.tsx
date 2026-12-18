@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppearanceModal } from './components/AppearanceModal';
 import { ClassroomMcqMode } from './components/ClassroomMcqMode';
 import { GrammarLab } from './components/GrammarLab';
+import { HighlightManager, HighlightToolMode } from './components/HighlightManager';
 import { Layout } from './components/Layout';
 import { MatchSituationMode } from './components/MatchSituationMode';
 import { PatternBank } from './components/PatternBank';
@@ -59,6 +60,9 @@ export const App: React.FC = () => {
   );
   const [streak, setStreak] = useState<StudyStreak>(() => loadStudyStreak());
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [highlightOpen, setHighlightOpen] = useState(false);
+  const [highlightMode, setHighlightMode] = useState<HighlightToolMode>('off');
+  const [highlightCount, setHighlightCount] = useState(0);
 
   const [videoBgUrl, setVideoBgUrl] = useState<string | null>(null);
   const [videoFileName, setVideoFileName] = useState<string | null>(null);
@@ -229,6 +233,10 @@ export const App: React.FC = () => {
         appearance={appearance}
         hasVideoBg={Boolean(videoBgUrl)}
         videoBgUrl={videoBgUrl}
+        highlightOpen={highlightOpen}
+        highlightMode={highlightMode}
+        highlightCount={highlightCount}
+        onToggleHighlight={() => setHighlightOpen((prev) => !prev)}
         onUpdateAppearance={handleUpdateAppearance}
         onOpenAppearance={() => setAppearanceOpen(true)}
       >
@@ -287,6 +295,14 @@ export const App: React.FC = () => {
         onSelectVideoFile={handleSelectVideoFile}
         onClearVideo={handleClearVideo}
         onClose={() => setAppearanceOpen(false)}
+      />
+
+      <HighlightManager
+        activeTab={activeTab}
+        isOpen={highlightOpen}
+        onClose={() => setHighlightOpen(false)}
+        onActiveModeChange={setHighlightMode}
+        onCountChange={setHighlightCount}
       />
     </>
   );

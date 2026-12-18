@@ -7,6 +7,7 @@ import {
   Flame,
   GraduationCap,
   Grid2x2,
+  Highlighter,
   Layers,
   Moon,
   Palette,
@@ -18,6 +19,7 @@ import {
   Video,
 } from 'lucide-react';
 import { AppearanceSettings, StudyStreak, TabId } from '../types';
+import { HighlightToolMode } from './HighlightManager';
 
 interface LayoutProps {
   activeTab: TabId;
@@ -27,6 +29,10 @@ interface LayoutProps {
   appearance: AppearanceSettings;
   hasVideoBg: boolean;
   videoBgUrl: string | null;
+  highlightOpen: boolean;
+  highlightMode: HighlightToolMode;
+  highlightCount: number;
+  onToggleHighlight: () => void;
   onUpdateAppearance: (patch: Partial<AppearanceSettings>) => void;
   onOpenAppearance: () => void;
   children: React.ReactNode;
@@ -60,12 +66,17 @@ export const Layout: React.FC<LayoutProps> = ({
   appearance,
   hasVideoBg,
   videoBgUrl,
+  highlightOpen,
+  highlightMode,
+  highlightCount,
+  onToggleHighlight,
   onUpdateAppearance,
   onOpenAppearance,
   children,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const currentTab = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+  const isHighlightActive = highlightOpen || highlightMode !== 'off';
 
   useEffect(() => {
     const video = videoRef.current;
@@ -85,7 +96,7 @@ export const Layout: React.FC<LayoutProps> = ({
     }
   }, [videoBgUrl, appearance.videoPaused]);
 
-  const containerMaxWidth = appearance.sidebarCollapsed ? 'max-w-[1180px]' : 'max-w-[1060px]';
+  const containerMaxWidth = appearance.sidebarCollapsed ? 'max-w-[1460px]' : 'max-w-[1340px]';
 
   const overlayColor = appearance.darkMode
     ? `rgba(9, 14, 28, ${appearance.videoOverlayOpacity})`
@@ -153,6 +164,25 @@ export const Layout: React.FC<LayoutProps> = ({
             aria-label="Chuyển đổi Dark Mode"
           >
             {appearance.darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleHighlight}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold transition cursor-pointer ${
+              isHighlightActive
+                ? 'bg-amber-400 text-slate-900 shadow-xs'
+                : 'text-[#1B365D] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+            title="Công cụ Highlight RGB (Vùng chọn, 1 từ, Cả câu, Tẩy)"
+          >
+            <Highlighter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Highlight</span>
+            {highlightCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-black/15 dark:bg-white/20 text-[10px] font-bold">
+                {highlightCount}
+              </span>
+            )}
           </button>
 
           <button
@@ -273,6 +303,24 @@ export const Layout: React.FC<LayoutProps> = ({
                   />
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={onToggleHighlight}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ${
+                  isHighlightActive
+                    ? 'bg-amber-400/20 text-amber-200 border border-amber-400/40'
+                    : 'bg-white/10 hover:bg-white/15 dark:bg-slate-800/80 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <Highlighter className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Highlight RGB</span>
+                </span>
+                <span className="text-[11px] text-slate-300 dark:text-slate-400">
+                  {highlightCount > 0 ? `${highlightCount} vùng` : highlightMode !== 'off' ? highlightMode : 'Mở'}
+                </span>
+              </button>
             </div>
           </div>
         </aside>
@@ -343,6 +391,25 @@ export const Layout: React.FC<LayoutProps> = ({
 
                 <button
                   type="button"
+                  onClick={onToggleHighlight}
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-medium transition cursor-pointer ${
+                    isHighlightActive
+                      ? 'bg-amber-400/20 border-amber-400 text-[#B45309] dark:text-amber-300'
+                      : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:bg-[#F5F7FA] dark:hover:bg-slate-700 text-[#1B365D] dark:text-slate-100'
+                  }`}
+                  title="Công cụ Highlight RGB (Vùng chọn, 1 từ, Cả câu, Tẩy)"
+                >
+                  <Highlighter className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                  <span className="hidden lg:inline">Highlight</span>
+                  {highlightCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-[10px] font-bold">
+                      {highlightCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
                   onClick={onOpenAppearance}
                   className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800/90 hover:bg-[#F5F7FA] dark:hover:bg-slate-700 text-xs sm:text-sm font-medium text-[#1B365D] dark:text-slate-100 transition cursor-pointer"
                   title="Tùy chỉnh Giao diện & Nền Video 4K"
@@ -370,6 +437,7 @@ export const Layout: React.FC<LayoutProps> = ({
 
           {/* Centered Container */}
           <main
+            data-highlight-root="true"
             className={`flex-1 w-full ${containerMaxWidth} mx-auto px-4 sm:px-6 py-6 transition-[max-width] duration-300 ease-in-out`}
           >
             {children}

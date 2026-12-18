@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   Check,
   ChevronDown,
@@ -130,6 +132,8 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
   const [customProblemCount, setCustomProblemCount] = useState<1 | 2>(1);
 
   const [frames, setFrames] = useState<PracticeFrame[]>([{ ...EMPTY_FRAME }]);
+  const [activeFrameIdx, setActiveFrameIdx] = useState<0 | 1>(0);
+  const [showBothFrames, setShowBothFrames] = useState<boolean>(false);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showHints, setShowHints] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -157,6 +161,7 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
 
   // Sync frame count when switching situations (unless loading a saved draft)
   useEffect(() => {
+    setActiveFrameIdx(0);
     const pending = pendingDraftLoadRef.current;
     if (pending && pending.situationId === selectedSituationId) {
       setFrames(pending.frames.length > 0 ? pending.frames.map((f) => ({ ...f })) : [{ ...EMPTY_FRAME }]);
@@ -240,12 +245,14 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
   const handleAddSecondFrame = () => {
     if (frames.length < 2) {
       setFrames((prev) => [...prev, { ...EMPTY_FRAME }]);
+      setActiveFrameIdx(1);
     }
   };
 
   const handleRemoveSecondFrame = () => {
     if (frames.length > 1) {
       setFrames((prev) => prev.slice(0, 1));
+      setActiveFrameIdx(0);
     }
   };
 
@@ -266,6 +273,7 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
   };
 
   const handleLoadDraft = (draft: WritingDraftRecord) => {
+    setActiveFrameIdx(0);
     if (draft.situationId !== selectedSituationId) {
       pendingDraftLoadRef.current = {
         situationId: draft.situationId,
@@ -851,15 +859,129 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
                 </div>
               </div>
 
+              {/* 2-Frame Switcher Bar (when 2 frames exist) */}
+              {frames.length === 2 && (
+                <div className="p-3 rounded-xl bg-[#F5F7FA]/90 dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700/80 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* Prominent 1-click Switch Button */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveFrameIdx(activeFrameIdx === 0 ? 1 : 0);
+                        if (showBothFrames) setShowBothFrames(false);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1B365D] hover:bg-[#2E6B9E] dark:bg-sky-600 dark:hover:bg-sky-500 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                    >
+                      {activeFrameIdx === 0 ? (
+                        <>
+                          Chuyển sang Khung 2
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </>
+                      ) : (
+                        <>
+                          <ArrowLeft className="w-3.5 h-3.5" />
+                          Quay lại Khung 1
+                        </>
+                      )}
+                    </button>
+
+                    {/* View Mode Toggle Pill */}
+                    <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowBothFrames(false)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                          !showBothFrames
+                            ? 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-sky-900/70 dark:text-sky-200'
+                            : 'text-[#475569] dark:text-slate-400 hover:text-[#1B365D] dark:hover:text-slate-200'
+                        }`}
+                      >
+                        Tách từng khung
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowBothFrames(true)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                          showBothFrames
+                            ? 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-sky-900/70 dark:text-sky-200'
+                            : 'text-[#475569] dark:text-slate-400 hover:text-[#1B365D] dark:hover:text-slate-200'
+                        }`}
+                      >
+                        Xem cả 2 khung
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Frame 1 & Frame 2 Tabs */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {([0, 1] as const).map((tabIdx) => {
+                      const frameItem = frames[tabIdx];
+                      const words = frameItem
+                        ? countWords(frameItem.action) +
+                          countWords(frameItem.saying) +
+                          countWords(frameItem.goal)
+                        : 0;
+                      const hint = !isCustom ? activeSituation?.frames[tabIdx]?.labelVi : undefined;
+                      const isActive = !showBothFrames && activeFrameIdx === tabIdx;
+                      return (
+                        <button
+                          key={tabIdx}
+                          type="button"
+                          onClick={() => {
+                            setActiveFrameIdx(tabIdx);
+                            if (showBothFrames) setShowBothFrames(false);
+                          }}
+                          className={`px-3 py-2 rounded-xl border text-left transition cursor-pointer space-y-0.5 ${
+                            isActive
+                              ? 'bg-white dark:bg-slate-900 border-[#2E6B9E] dark:border-sky-400 ring-1 ring-[#2E6B9E]/30 dark:ring-sky-400/30 shadow-xs'
+                              : 'bg-white/60 dark:bg-slate-900/50 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2E6B9E]/60 dark:hover:border-sky-500/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-xs font-bold ${
+                                isActive
+                                  ? 'text-[#1B365D] dark:text-sky-300'
+                                  : 'text-[#475569] dark:text-slate-300'
+                              }`}
+                            >
+                              Khung Vấn đề {tabIdx + 1}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#F5F7FA] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[10px] font-bold text-[#475569] dark:text-slate-300 tabular-nums">
+                              {words} từ
+                            </span>
+                          </div>
+                          {hint && (
+                            <p className="text-[11px] text-[#475569] dark:text-slate-400 truncate">
+                              {hint}
+                            </p>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Action - Saying - Goal Frame Editors */}
-              {frames.map((frame, idx) => (
+              {(frames.length === 2 && !showBothFrames ? [activeFrameIdx] : frames.map((_, i) => i)).map((idx) => {
+                const frame = frames[idx] ?? frames[0];
+                const frameHint = !isCustom ? activeSituation?.frames[idx]?.labelVi : undefined;
+                return (
                 <div
                   key={idx}
                   className="space-y-4 p-4 rounded-xl bg-[#F5F7FA]/80 dark:bg-slate-800/50 border border-[#E2E8F0] dark:border-slate-700/80"
                 >
                   {frames.length > 1 && (
-                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#1B365D] dark:text-sky-300">
-                      Khung Vấn đề {idx + 1}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#1B365D] dark:text-sky-300">
+                        Khung Vấn đề {idx + 1}
+                      </span>
+                      {frameHint && (
+                        <span className="text-[11px] font-medium text-[#475569] dark:text-slate-400">
+                          {frameHint}
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -929,27 +1051,50 @@ export const PracticeWorkspace: React.FC<PracticeWorkspaceProps> = ({
                     />
                   </div>
                 </div>
-              ))}
+                );
+              })}
 
               {/* Bottom Action Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSaveCurrentDraft}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold text-[#1B365D] dark:text-slate-100 transition cursor-pointer"
-                >
-                  {draftSavedNotice ? (
-                    <>
-                      <Check className="w-4 h-4 text-[#15803D] dark:text-emerald-400" />
-                      Đã lưu nháp!
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-4 h-4 text-[#2E6B9E] dark:text-sky-400" />
-                      Lưu nháp
-                    </>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!showBothFrames && frames.length === 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveFrameIdx(activeFrameIdx === 0 ? 1 : 0)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#2E6B9E]/40 dark:border-sky-500/50 bg-[#DBEAFE]/60 dark:bg-sky-950/60 hover:bg-[#DBEAFE] dark:hover:bg-sky-900/70 text-xs sm:text-sm font-bold text-[#1B365D] dark:text-sky-300 transition cursor-pointer"
+                    >
+                      {activeFrameIdx === 0 ? (
+                        <>
+                          Chuyển sang Khung 2
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      ) : (
+                        <>
+                          <ArrowLeft className="w-4 h-4" />
+                          Quay lại Khung 1
+                        </>
+                      )}
+                    </button>
                   )}
-                </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentDraft}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold text-[#1B365D] dark:text-slate-100 transition cursor-pointer"
+                  >
+                    {draftSavedNotice ? (
+                      <>
+                        <Check className="w-4 h-4 text-[#15803D] dark:text-emerald-400" />
+                        Đã lưu nháp!
+                      </>
+                    ) : (
+                      <>
+                        <Save className="w-4 h-4 text-[#2E6B9E] dark:text-sky-400" />
+                        Lưu nháp
+                      </>
+                    )}
+                  </button>
+                </div>
 
                 <button
                   type="button"

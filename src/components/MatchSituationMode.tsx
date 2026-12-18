@@ -1,8 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Eye,
   EyeOff,
   GraduationCap,
@@ -31,6 +36,8 @@ interface RowAnswer {
 
 type SetAnswers = Record<QuestionNumber, RowAnswer>;
 
+type PoolViewMode = 'both' | 'actions' | 'goals';
+
 const QUESTION_NUMBERS: QuestionNumber[] = [1, 2, 3, 4, 5];
 const ACTION_LETTERS: MatchActionLetter[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const GOAL_ROMANS: MatchGoalRoman[] = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
@@ -52,13 +59,17 @@ export const MatchSituationMode: React.FC<MatchSituationModeProps> = ({ onActivi
   const [submittedBySet, setSubmittedBySet] = useState<Record<string, boolean>>({});
   const [visiblePromptVi, setVisiblePromptVi] = useState<Record<string, boolean>>({});
   const [showPoolVi, setShowPoolVi] = useState<boolean>(false);
+  const [poolView, setPoolView] = useState<PoolViewMode>('both');
+  const [showTaskGuide, setShowTaskGuide] = useState<boolean>(false);
 
   const speechAvailable = isSpeechSupported();
 
-  const currentSet = useMemo(
-    () => MATCH_SITUATION_SETS.find((s) => s.id === activeSetId) ?? MATCH_SITUATION_SETS[0],
-    [activeSetId]
-  );
+  const activeSetIndex = useMemo(() => {
+    const idx = MATCH_SITUATION_SETS.findIndex((s) => s.id === activeSetId);
+    return idx >= 0 ? idx : 0;
+  }, [activeSetId]);
+
+  const currentSet = MATCH_SITUATION_SETS[activeSetIndex] ?? MATCH_SITUATION_SETS[0];
 
   const currentAnswers: SetAnswers = useMemo(
     () => answersBySet[currentSet.id] ?? createEmptyAnswers(),
@@ -181,522 +192,600 @@ export const MatchSituationMode: React.FC<MatchSituationModeProps> = ({ onActivi
     return acc + (row.action ? 1 : 0) + (row.goal ? 1 : 0);
   }, 0);
 
-  return (
-    <div className="space-y-6">
-      {/* Top Bar: Set selector, Accent toggle, Reset & Score */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            {MATCH_SITUATION_SETS.map((set, index) => {
-              const active = set.id === currentSet.id;
-              const setDone = Boolean(submittedBySet[set.id]);
-              return (
-                <button
-                  key={set.id}
-                  type="button"
-                  onClick={() => setActiveSetId(set.id)}
-                  className={`px-3.5 py-2 rounded-xl border text-left transition cursor-pointer flex items-center gap-2 ${
-                    active
-                      ? 'bg-[#1B365D] text-white border-[#1B365D] shadow-xs dark:bg-sky-600 dark:border-sky-500'
-                      : 'bg-[#F5F7FA] text-[#1F2933] border-[#E2E8F0] hover:border-[#2E6B9E] dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700 dark:hover:border-sky-500'
-                  }`}
-                >
-                  <span className="font-bold text-xs sm:text-sm">Đề {index + 1}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                      active
-                        ? 'bg-white/20 text-white'
-                        : set.sourceType === 'from-practice'
-                        ? 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-blue-950/70 dark:text-blue-300'
-                        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-                    }`}
-                  >
-                    {set.badgeVi}
-                  </span>
-                  {setDone && (
-                    <CheckCircle2
-                      className={`w-3.5 h-3.5 ${active ? 'text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'}`}
-                    />
-                  )}
-                </button>
-              );
-            })}
+  const handleGoPrevSet = () => {
+    if (activeSetIndex > 0) {
+      setActiveSetId(MATCH_SITUATION_SETS[activeSetIndex - 1].id);
+    }
+  };
+
+  const handleGoNextSet = () => {
+    if (activeSetIndex < MATCH_SITUATION_SETS.length - 1) {
+      setActiveSetId(MATCH_SITUATION_SETS[activeSetIndex + 1].id);
+    }
+  };
+
+  const scrollToSolution = () => {
+    document.getElementById('match-solution-section')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
+
+  const renderPoolOptionCard = (
+    kind: 'action' | 'goal',
+    code: MatchActionLetter | MatchGoalRoman,
+    item: { textEn: string; textVi: string },
+    chosenByQuestion: QuestionNumber | undefined
+  ) => {
+    const isSelected = Boolean(chosenByQuestion);
+    const badgeClasses = isSelected
+      ? 'bg-slate-300 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+      : kind === 'action'
+      ? 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-blue-950 dark:text-blue-300'
+      : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300';
+
+    return (
+      <div
+        key={code}
+        className={`p-2 rounded-xl border transition text-xs leading-snug ${
+          isSelected
+            ? 'bg-slate-100/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-50'
+            : 'bg-[#F5F7FA]/90 dark:bg-slate-800/80 border-[#E2E8F0] dark:border-slate-700'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-start gap-2 min-w-0">
+            <span
+              className={`min-w-6 px-1 h-6 rounded-md text-[11px] font-bold flex items-center justify-center shrink-0 ${badgeClasses}`}
+            >
+              {code}
+            </span>
+            <div className="min-w-0 space-y-1">
+              <p
+                className={`text-xs leading-snug text-[#1F2933] dark:text-slate-100 ${
+                  isSelected ? 'line-through' : ''
+                }`}
+              >
+                {item.textEn}
+              </p>
+              {(showPoolVi || isSubmitted) && (
+                <p className="text-[11px] text-[#475569] dark:text-slate-400 italic leading-snug">
+                  {item.textVi}
+                </p>
+              )}
+              {isSelected && (
+                <span className="inline-block px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[10px] font-bold">
+                  Câu {chosenByQuestion}
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {speechAvailable && (
+            <button
+              type="button"
+              onClick={() => speakEnglish(item.textEn, accent)}
+              title={`Nghe ${kind === 'action' ? 'Action' : 'Goal'} ${code}`}
+              className="p-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#2E6B9E] dark:text-sky-300 hover:bg-[#DBEAFE] dark:hover:bg-slate-700 transition cursor-pointer shrink-0"
+            >
+              <Volume2 className="w-3 h-3" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-3.5">
+      {/* Compact Top Bar: Set Dropdown + Prev/Next + Horizontal Pill Strip + Controls */}
+      <div className="bg-white/95 dark:bg-slate-900/90 backdrop-blur-sm rounded-2xl border border-[#E2E8F0] dark:border-slate-700/80 p-3 sm:p-3.5 shadow-xs space-y-2.5">
+        {/* Row 1: Set select + Prev/Next + Action Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-[260px]">
+            <button
+              type="button"
+              onClick={handleGoPrevSet}
+              disabled={activeSetIndex === 0}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-xs font-semibold text-[#1B365D] dark:text-slate-200 hover:border-[#2E6B9E] disabled:opacity-40 transition cursor-pointer"
+              title="Đề trước"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Trước</span>
+            </button>
+
+            <select
+              aria-label="Chọn bộ đề Match Situation"
+              value={currentSet.id}
+              onChange={(e) => setActiveSetId(e.target.value)}
+              className="flex-1 min-w-[180px] max-w-md px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-xs sm:text-sm font-bold text-[#1B365D] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2E6B9E]"
+            >
+              {MATCH_SITUATION_SETS.map((set, index) => {
+                const setDone = Boolean(submittedBySet[set.id]);
+                return (
+                  <option key={set.id} value={set.id}>
+                    Đề {index + 1}: {set.titleVi} [{set.badgeVi}]{setDone ? ' ✓' : ''}
+                  </option>
+                );
+              })}
+            </select>
+
+            <button
+              type="button"
+              onClick={handleGoNextSet}
+              disabled={activeSetIndex === MATCH_SITUATION_SETS.length - 1}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-xs font-semibold text-[#1B365D] dark:text-slate-200 hover:border-[#2E6B9E] disabled:opacity-40 transition cursor-pointer"
+              title="Đề tiếp theo"
+            >
+              <span className="hidden sm:inline">Tiếp</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* UK / US Accent Toggle */}
             <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 p-0.5">
               <button
                 type="button"
                 onClick={() => setAccent('en-GB')}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
                   accent === 'en-GB'
                     ? 'bg-[#1B365D] text-white dark:bg-sky-600'
                     : 'text-[#475569] dark:text-slate-300 hover:text-[#1F2933]'
                 }`}
               >
-                UK (en-GB)
+                UK
               </button>
               <button
                 type="button"
                 onClick={() => setAccent('en-US')}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition cursor-pointer ${
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
                   accent === 'en-US'
                     ? 'bg-[#1B365D] text-white dark:bg-sky-600'
                     : 'text-[#475569] dark:text-slate-300 hover:text-[#1F2933]'
                 }`}
               >
-                US (en-US)
+                US
               </button>
             </div>
 
             <button
               type="button"
               onClick={() => setShowPoolVi((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-[#1F2933] dark:text-slate-200 hover:border-[#2E6B9E] transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-[#1F2933] dark:text-slate-200 hover:border-[#2E6B9E] transition cursor-pointer"
             >
               {showPoolVi ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              {showPoolVi ? 'Ẩn dịch A–G / I–VII' : 'Hiện dịch A–G / I–VII'}
+              <span>{showPoolVi ? 'Ẩn dịch' : 'Hiện dịch'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleResetCurrentSet}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-[#475569] dark:text-slate-300 hover:bg-[#F5F7FA] dark:hover:bg-slate-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-[#475569] dark:text-slate-300 hover:bg-[#F5F7FA] dark:hover:bg-slate-700 transition cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Làm lại đề này
+              <span>Làm lại</span>
             </button>
           </div>
         </div>
 
-        {/* Set title + Score Badge */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-700">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base sm:text-lg font-bold text-[#1B365D] dark:text-sky-200">
-                {currentSet.titleVi}
-              </h2>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                  currentSet.sourceType === 'from-practice'
-                    ? 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-blue-950/70 dark:text-blue-300'
-                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+        {/* Row 2: Single-row Horizontal Scrollable Pill Strip for Đề 1..Đề 15 */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {MATCH_SITUATION_SETS.map((set, index) => {
+            const active = set.id === currentSet.id;
+            const setDone = Boolean(submittedBySet[set.id]);
+            return (
+              <button
+                key={set.id}
+                type="button"
+                onClick={() => setActiveSetId(set.id)}
+                title={`${set.titleVi} (${set.badgeVi})`}
+                className={`px-2.5 py-1 rounded-lg border text-xs font-bold transition cursor-pointer inline-flex items-center gap-1 shrink-0 ${
+                  active
+                    ? 'bg-[#1B365D] text-white border-[#1B365D] shadow-xs dark:bg-sky-600 dark:border-sky-500'
+                    : 'bg-[#F5F7FA] text-[#1F2933] border-[#E2E8F0] hover:border-[#2E6B9E] dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:border-sky-500'
                 }`}
               >
-                {currentSet.badgeVi}
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm text-[#475569] dark:text-slate-300 mt-0.5">
-              {currentSet.descriptionVi}
-            </p>
-          </div>
-
-          {isSubmitted ? (
-            <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#DCFCE7] dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-[#15803D] dark:text-emerald-300 text-xs sm:text-sm font-bold">
-              <GraduationCap className="w-4 h-4 shrink-0" />
-              <span>
-                {scoreStats.fullPairs}/5 câu đúng trọn vẹn · {scoreStats.correctCells}/10 ô đúng · Điểm quy đổi:{' '}
-                {scoreStats.scaledScore}/1.00
-              </span>
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F7FA] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-[#475569] dark:text-slate-300">
-              <span>Đã điền: {answeredCellCount}/10 ô</span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Task 2 Instruction Banner */}
-      <div className="rounded-2xl bg-[#1B365D] dark:bg-slate-900 border border-[#1B365D] dark:border-sky-800 text-white p-5 shadow-xs space-y-1.5">
-        <div className="flex items-center gap-2 text-sky-300 text-xs font-bold uppercase tracking-wider">
-          <BookOpen className="w-4 h-4" />
-          <span>Cấu trúc đề thi chuẩn</span>
-        </div>
-        <h3 className="text-sm sm:text-base font-bold">
-          PART 3. CLASSROOM LANGUAGE AND SITUATIONS — Task 2. Match the Situation (1,00 điểm – 5 × 0,20)
-        </h3>
-        <p className="text-xs sm:text-sm text-slate-200">
-          Đọc 5 tình huống, ghép mỗi tình huống với 1 Action (A–G) và 1 Goal (I–VII) phù hợp nhất. Có 2 Actions và 2
-          Goals không sử dụng.
-        </p>
-      </div>
-
-      {/* 5 Situation Cards */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold uppercase tracking-wide text-[#1B365D] dark:text-sky-300">
-            5 Tình huống (Situations 1–5)
-          </h3>
-          <span className="text-xs text-[#475569] dark:text-slate-400">
-            Bấm biểu tượng loa để nghe phát âm ({accent})
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3">
-          {currentSet.questions.map((q) => {
-            const promptKey = `${currentSet.id}-${q.number}`;
-            const showVi = Boolean(visiblePromptVi[promptKey]);
-            return (
-              <div
-                key={q.number}
-                className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-xs space-y-2.5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <span className="w-7 h-7 rounded-lg bg-[#1B365D] dark:bg-sky-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                      {q.number}
-                    </span>
-                    <p className="text-sm sm:text-[15px] font-medium text-[#1F2933] dark:text-slate-100 leading-relaxed">
-                      {q.promptEn}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {speechAvailable && (
-                      <button
-                        type="button"
-                        onClick={() => speakEnglish(q.promptEn, accent)}
-                        title="Nghe tình huống"
-                        className="p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-[#2E6B9E] dark:text-sky-300 hover:bg-[#DBEAFE] dark:hover:bg-slate-700 transition cursor-pointer"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => togglePromptTranslation(q.number)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-xs font-semibold text-[#475569] dark:text-slate-300 hover:border-[#2E6B9E] transition cursor-pointer"
-                    >
-                      <Languages className="w-3.5 h-3.5" />
-                      {showVi ? 'Ẩn dịch' : 'Hiện dịch'}
-                    </button>
-                  </div>
-                </div>
-
-                {showVi && (
-                  <div className="ml-10 p-3 rounded-xl bg-[#F5F7FA] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 text-xs sm:text-sm text-[#475569] dark:text-slate-300">
-                    {q.promptVi}
-                  </div>
+                <span>Đề {index + 1}</span>
+                {setDone && (
+                  <CheckCircle2
+                    className={`w-3 h-3 ${
+                      active ? 'text-emerald-300' : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  />
                 )}
-              </div>
+              </button>
             );
           })}
         </div>
-      </section>
 
-      {/* Two-Column Pool: Actions (A–G) & Goals (I–VII) */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Actions Column */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0] dark:border-slate-700">
-            <h3 className="font-bold text-sm sm:text-base text-[#1B365D] dark:text-sky-300">
-              Actions (A–G) · <span className="font-normal text-xs text-[#475569] dark:text-slate-400">7 lựa chọn (dư 2)</span>
-            </h3>
+        {/* Row 3: Compact Set Info + Collapsible 1-line Task 2 Instruction */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#E2E8F0] dark:border-slate-700/80 text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="font-bold text-[#1B365D] dark:text-sky-200 truncate">
+              {currentSet.titleVi}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                currentSet.sourceType === 'from-practice'
+                  ? 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-blue-950/70 dark:text-blue-300'
+                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+              }`}
+            >
+              {currentSet.badgeVi}
+            </span>
+            <span className="text-[#475569] dark:text-slate-400 hidden md:inline truncate">
+              — {currentSet.descriptionVi}
+            </span>
           </div>
 
-          <div className="space-y-2.5">
-            {ACTION_LETTERS.map((letter) => {
-              const item = currentSet.actions[letter];
-              const chosenByQuestion = selectedActionToQuestion[letter];
-              const isSelected = Boolean(chosenByQuestion);
-
-              return (
-                <div
-                  key={letter}
-                  className={`p-3 rounded-xl border transition ${
-                    isSelected
-                      ? 'bg-slate-100/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-50'
-                      : 'bg-[#F5F7FA] dark:bg-slate-800/80 border-[#E2E8F0] dark:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span
-                        className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-slate-300 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
-                            : 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-blue-950 dark:text-blue-300'
-                        }`}
-                      >
-                        {letter}
-                      </span>
-                      <div className="min-w-0 space-y-1">
-                        <p
-                          className={`text-xs sm:text-sm text-[#1F2933] dark:text-slate-100 leading-relaxed ${
-                            isSelected ? 'line-through' : ''
-                          }`}
-                        >
-                          {item.textEn}
-                        </p>
-                        {(showPoolVi || isSubmitted) && (
-                          <p className="text-xs text-[#475569] dark:text-slate-400 italic">{item.textVi}</p>
-                        )}
-                        {isSelected && (
-                          <span className="inline-block px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
-                            Đã chọn (Câu {chosenByQuestion})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {speechAvailable && (
-                      <button
-                        type="button"
-                        onClick={() => speakEnglish(item.textEn, accent)}
-                        title={`Nghe Action ${letter}`}
-                        className="p-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#2E6B9E] dark:text-sky-300 hover:bg-[#DBEAFE] dark:hover:bg-slate-700 transition cursor-pointer shrink-0"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowTaskGuide((prev) => !prev)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#1B365D]/10 dark:bg-sky-950/60 text-[#1B365D] dark:text-sky-300 text-[11px] font-semibold hover:bg-[#1B365D]/15 transition cursor-pointer shrink-0"
+          >
+            <BookOpen className="w-3 h-3" />
+            <span>Task 2 · 1,00đ (5×0,20)</span>
+            {showTaskGuide ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
         </div>
 
-        {/* Goals Column */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0] dark:border-slate-700">
-            <h3 className="font-bold text-sm sm:text-base text-[#1B365D] dark:text-sky-300">
-              Goals (I–VII) · <span className="font-normal text-xs text-[#475569] dark:text-slate-400">7 lựa chọn (dư 2)</span>
-            </h3>
-          </div>
-
-          <div className="space-y-2.5">
-            {GOAL_ROMANS.map((roman) => {
-              const item = currentSet.goals[roman];
-              const chosenByQuestion = selectedGoalToQuestion[roman];
-              const isSelected = Boolean(chosenByQuestion);
-
-              return (
-                <div
-                  key={roman}
-                  className={`p-3 rounded-xl border transition ${
-                    isSelected
-                      ? 'bg-slate-100/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 opacity-50'
-                      : 'bg-[#F5F7FA] dark:bg-slate-800/80 border-[#E2E8F0] dark:border-slate-700'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span
-                        className={`min-w-8 px-1.5 h-7 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-slate-300 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
-                            : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300'
-                        }`}
-                      >
-                        {roman}
-                      </span>
-                      <div className="min-w-0 space-y-1">
-                        <p
-                          className={`text-xs sm:text-sm text-[#1F2933] dark:text-slate-100 leading-relaxed ${
-                            isSelected ? 'line-through' : ''
-                          }`}
-                        >
-                          {item.textEn}
-                        </p>
-                        {(showPoolVi || isSubmitted) && (
-                          <p className="text-xs text-[#475569] dark:text-slate-400 italic">{item.textVi}</p>
-                        )}
-                        {isSelected && (
-                          <span className="inline-block px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
-                            Đã chọn (Câu {chosenByQuestion})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {speechAvailable && (
-                      <button
-                        type="button"
-                        onClick={() => speakEnglish(item.textEn, accent)}
-                        title={`Nghe Goal ${roman}`}
-                        className="p-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 text-[#2E6B9E] dark:text-sky-300 hover:bg-[#DBEAFE] dark:hover:bg-slate-700 transition cursor-pointer shrink-0"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Answer Table: MẪU BẢNG TRẢ LỜI – TASK 2 */}
-      <section className="bg-white dark:bg-slate-900 rounded-2xl border border-[#E2E8F0] dark:border-slate-700 p-4 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-[#1B365D] dark:text-sky-300">
-              MẪU BẢNG TRẢ LỜI – TASK 2
-            </h3>
-            <p className="text-xs text-[#475569] dark:text-slate-400">
-              Chọn 1 Action (A–G) và 1 Goal (I–VII) cho mỗi tình huống. Nếu chọn lại chữ đã dùng ở câu khác, hệ thống sẽ
-              tự chuyển sang câu mới.
+        {showTaskGuide && (
+          <div className="rounded-xl bg-[#1B365D] dark:bg-slate-800/90 border border-[#1B365D] dark:border-sky-800/80 text-white px-3.5 py-2.5 text-xs space-y-0.5">
+            <p className="font-bold text-sky-200">
+              PART 3. CLASSROOM LANGUAGE AND SITUATIONS — Task 2. Match the Situation (1,00 điểm – 5 × 0,20)
+            </p>
+            <p className="text-slate-200">
+              Đọc 5 tình huống, ghép mỗi tình huống với 1 Action (A–G) và 1 Goal (I–VII) phù hợp nhất. Có 2 Actions và 2
+              Goals không sử dụng.
             </p>
           </div>
-        </div>
+        )}
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="bg-[#F5F7FA] dark:bg-slate-800 text-[#1B365D] dark:text-sky-200">
-                <th className="border border-[#E2E8F0] dark:border-slate-700 px-4 py-2.5 text-center font-bold w-28">
-                  Question
-                </th>
-                <th className="border border-[#E2E8F0] dark:border-slate-700 px-4 py-2.5 text-left font-bold">
-                  Action (A–G)
-                </th>
-                <th className="border border-[#E2E8F0] dark:border-slate-700 px-4 py-2.5 text-left font-bold">
-                  Goal (I–VII)
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {currentSet.questions.map((q) => {
-                const row = currentAnswers[q.number];
-                const actionCorrect = isSubmitted && row.action === q.correctAction;
-                const actionWrong = isSubmitted && row.action !== q.correctAction;
-                const goalCorrect = isSubmitted && row.goal === q.correctGoal;
-                const goalWrong = isSubmitted && row.goal !== q.correctGoal;
-
-                return (
-                  <tr key={q.number} className="bg-white dark:bg-slate-900">
-                    <td className="border border-[#E2E8F0] dark:border-slate-700 px-4 py-3 text-center font-bold text-[#1B365D] dark:text-sky-300">
-                      Câu {q.number}
-                    </td>
-
-                    {/* Action Cell */}
-                    <td
-                      className={`border border-[#E2E8F0] dark:border-slate-700 px-3 py-2.5 transition ${
-                        actionCorrect
-                          ? 'bg-[#DCFCE7] dark:bg-emerald-950/50'
-                          : actionWrong
-                          ? 'bg-[#FEE2E2] dark:bg-rose-950/50'
-                          : ''
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <select
-                          aria-label={`Question ${q.number} Action`}
-                          value={row.action}
-                          onChange={(e) =>
-                            handleSelectAction(q.number, e.target.value as MatchActionLetter | '')
-                          }
-                          className="w-full rounded-lg border border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm font-semibold text-[#1F2933] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2E6B9E]"
-                        >
-                          <option value="">— Chọn —</option>
-                          {ACTION_LETTERS.map((letter) => {
-                            const usedBy = selectedActionToQuestion[letter];
-                            const suffix = usedBy && usedBy !== q.number ? ` (đang ở Câu ${usedBy})` : '';
-                            return (
-                              <option key={letter} value={letter}>
-                                Action {letter}
-                                {suffix}
-                              </option>
-                            );
-                          })}
-                        </select>
-
-                        {isSubmitted && (
-                          <span className="shrink-0">
-                            {actionCorrect ? (
-                              <CheckCircle2 className="w-5 h-5 text-[#15803D] dark:text-emerald-400" />
-                            ) : (
-                              <XCircle className="w-5 h-5 text-[#B91C1C] dark:text-rose-400" />
-                            )}
-                          </span>
-                        )}
-                      </div>
-                      {actionWrong && (
-                        <p className="mt-1 text-[11px] font-semibold text-[#B91C1C] dark:text-rose-300">
-                          Đáp án đúng: Action {q.correctAction}
-                        </p>
-                      )}
-                    </td>
-
-                    {/* Goal Cell */}
-                    <td
-                      className={`border border-[#E2E8F0] dark:border-slate-700 px-3 py-2.5 transition ${
-                        goalCorrect
-                          ? 'bg-[#DCFCE7] dark:bg-emerald-950/50'
-                          : goalWrong
-                          ? 'bg-[#FEE2E2] dark:bg-rose-950/50'
-                          : ''
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <select
-                          aria-label={`Question ${q.number} Goal`}
-                          value={row.goal}
-                          onChange={(e) =>
-                            handleSelectGoal(q.number, e.target.value as MatchGoalRoman | '')
-                          }
-                          className="w-full rounded-lg border border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm font-semibold text-[#1F2933] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2E6B9E]"
-                        >
-                          <option value="">— Chọn —</option>
-                          {GOAL_ROMANS.map((roman) => {
-                            const usedBy = selectedGoalToQuestion[roman];
-                            const suffix = usedBy && usedBy !== q.number ? ` (đang ở Câu ${usedBy})` : '';
-                            return (
-                              <option key={roman} value={roman}>
-                                Goal {roman}
-                                {suffix}
-                              </option>
-                            );
-                          })}
-                        </select>
-
-                        {isSubmitted && (
-                          <span className="shrink-0">
-                            {goalCorrect ? (
-                              <CheckCircle2 className="w-5 h-5 text-[#15803D] dark:text-emerald-400" />
-                            ) : (
-                              <XCircle className="w-5 h-5 text-[#B91C1C] dark:text-rose-400" />
-                            )}
-                          </span>
-                        )}
-                      </div>
-                      {goalWrong && (
-                        <p className="mt-1 text-[11px] font-semibold text-[#B91C1C] dark:text-rose-300">
-                          Đáp án đúng: Goal {q.correctGoal}
-                        </p>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <p className="text-xs italic text-[#475569] dark:text-slate-400">
-            Ví dụ cách ghi một cặp: Action = B; Goal = III.
-          </p>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1B365D] hover:bg-[#2E6B9E] dark:bg-sky-600 dark:hover:bg-sky-500 text-white font-bold text-sm shadow-xs transition cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4" />
-              Giải bài
-            </button>
+      {/* 3-Column Simultaneous Desktop Cockpit */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
+        {/* Column 1: 5 Tình huống (Situations 1–5) */}
+        <section className="xl:col-span-4 space-y-2">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-[#1B365D] dark:text-sky-300">
+              5 Tình huống (1–5)
+            </h3>
+            <span className="text-[11px] text-[#475569] dark:text-slate-400">
+              Phát âm: {accent === 'en-GB' ? 'UK' : 'US'}
+            </span>
           </div>
-        </div>
-      </section>
+
+          <div className="space-y-2">
+            {currentSet.questions.map((q) => {
+              const promptKey = `${currentSet.id}-${q.number}`;
+              const showVi = Boolean(visiblePromptVi[promptKey]);
+              const row = currentAnswers[q.number];
+              const hasAnyChoice = Boolean(row.action || row.goal);
+              const isBothChosen = Boolean(row.action && row.goal);
+
+              return (
+                <div
+                  key={q.number}
+                  className="bg-white/95 dark:bg-slate-900/90 rounded-xl border border-[#E2E8F0] dark:border-slate-700/80 p-2.5 sm:p-3 shadow-xs space-y-1.5"
+                >
+                  {/* Header row: number badge, live selection badge, Volume2, Dịch */}
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-6 h-6 rounded-md bg-[#1B365D] dark:bg-sky-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                        {q.number}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold truncate ${
+                          isBothChosen
+                            ? 'bg-[#DCFCE7] text-[#15803D] dark:bg-emerald-950/70 dark:text-emerald-300'
+                            : hasAnyChoice
+                            ? 'bg-[#DBEAFE] text-[#1D4ED8] dark:bg-blue-950/70 dark:text-blue-300'
+                            : 'bg-slate-100 text-[#475569] dark:bg-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {hasAnyChoice
+                          ? `A: ${row.action || '—'} · G: ${row.goal || '—'}`
+                          : 'Chưa ghép'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {speechAvailable && (
+                        <button
+                          type="button"
+                          onClick={() => speakEnglish(q.promptEn, accent)}
+                          title="Nghe tình huống"
+                          className="p-1.5 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-[#2E6B9E] dark:text-sky-300 hover:bg-[#DBEAFE] dark:hover:bg-slate-700 transition cursor-pointer"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => togglePromptTranslation(q.number)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 text-[11px] font-semibold text-[#475569] dark:text-slate-300 hover:border-[#2E6B9E] transition cursor-pointer"
+                      >
+                        <Languages className="w-3 h-3" />
+                        <span>{showVi ? 'Ẩn' : 'Dịch'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-[13px] font-medium text-[#1F2933] dark:text-slate-100 leading-snug">
+                    {q.promptEn}
+                  </p>
+
+                  {showVi && (
+                    <div className="p-2 rounded-lg bg-[#F5F7FA] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 text-xs text-[#475569] dark:text-slate-300 leading-snug">
+                      {q.promptVi}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Column 2: Đáp án Actions (A–G) & Goals (I–VII) */}
+        <section className="xl:col-span-5 bg-white/95 dark:bg-slate-900/90 rounded-2xl border border-[#E2E8F0] dark:border-slate-700/80 p-3 shadow-xs space-y-2.5">
+          {/* Compact Header Bar with View Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E2E8F0] dark:border-slate-700/80">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-[#1B365D] dark:text-sky-300">
+              Đáp án Actions & Goals
+            </h3>
+
+            <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FA] dark:bg-slate-800 p-0.5">
+              {(
+                [
+                  { id: 'both', label: 'Song song' },
+                  { id: 'actions', label: 'Actions (A–G)' },
+                  { id: 'goals', label: 'Goals (I–VII)' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setPoolView(tab.id)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                    poolView === tab.id
+                      ? 'bg-[#1B365D] text-white dark:bg-sky-600'
+                      : 'text-[#475569] dark:text-slate-300 hover:text-[#1F2933] dark:hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            className={
+              poolView === 'both'
+                ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+                : 'grid grid-cols-1 gap-2'
+            }
+          >
+            {poolView !== 'goals' && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#1D4ED8] dark:text-blue-300 px-0.5">
+                  Actions (A–G) · dư 2
+                </div>
+                <div className="space-y-1.5">
+                  {ACTION_LETTERS.map((letter) =>
+                    renderPoolOptionCard(
+                      'action',
+                      letter,
+                      currentSet.actions[letter],
+                      selectedActionToQuestion[letter]
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+
+            {poolView !== 'actions' && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 px-0.5">
+                  Goals (I–VII) · dư 2
+                </div>
+                <div className="space-y-1.5">
+                  {GOAL_ROMANS.map((roman) =>
+                    renderPoolOptionCard(
+                      'goal',
+                      roman,
+                      currentSet.goals[roman],
+                      selectedGoalToQuestion[roman]
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Column 3: Sticky Answer Table (Mẫu Bảng Trả Lời - Task 2) */}
+        <section className="xl:col-span-3 xl:sticky xl:top-3 bg-white/95 dark:bg-slate-900/90 rounded-2xl border border-[#E2E8F0] dark:border-slate-700/80 p-3 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#E2E8F0] dark:border-slate-700/80">
+            <h3 className="text-xs font-bold uppercase tracking-wide text-[#1B365D] dark:text-sky-300">
+              Mẫu Bảng Trả Lời
+            </h3>
+            <span className="px-2 py-0.5 rounded-full bg-[#F5F7FA] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[11px] font-bold text-[#475569] dark:text-slate-300 tabular-nums">
+              {answeredCellCount}/10 ô
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#F5F7FA] dark:bg-slate-800 text-[#1B365D] dark:text-sky-200">
+                  <th className="border border-[#E2E8F0] dark:border-slate-700 px-1.5 py-1.5 text-center font-bold w-11">
+                    Câu
+                  </th>
+                  <th className="border border-[#E2E8F0] dark:border-slate-700 px-1.5 py-1.5 text-left font-bold">
+                    Action (A–G)
+                  </th>
+                  <th className="border border-[#E2E8F0] dark:border-slate-700 px-1.5 py-1.5 text-left font-bold">
+                    Goal (I–VII)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {currentSet.questions.map((q) => {
+                  const row = currentAnswers[q.number];
+                  const actionCorrect = isSubmitted && row.action === q.correctAction;
+                  const actionWrong = isSubmitted && row.action !== q.correctAction;
+                  const goalCorrect = isSubmitted && row.goal === q.correctGoal;
+                  const goalWrong = isSubmitted && row.goal !== q.correctGoal;
+
+                  return (
+                    <tr key={q.number} className="bg-white dark:bg-slate-900">
+                      <td className="border border-[#E2E8F0] dark:border-slate-700 px-1.5 py-1.5 text-center font-bold text-[#1B365D] dark:text-sky-300">
+                        Q{q.number}
+                      </td>
+
+                      {/* Action Cell */}
+                      <td
+                        className={`border border-[#E2E8F0] dark:border-slate-700 px-1.5 py-1.5 transition ${
+                          actionCorrect
+                            ? 'bg-[#DCFCE7] dark:bg-emerald-950/50'
+                            : actionWrong
+                            ? 'bg-[#FEE2E2] dark:bg-rose-950/50'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <select
+                            aria-label={`Question ${q.number} Action`}
+                            value={row.action}
+                            onChange={(e) =>
+                              handleSelectAction(q.number, e.target.value as MatchActionLetter | '')
+                            }
+                            className="w-full rounded-md border border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-slate-800 py-1 px-1.5 text-xs font-semibold text-[#1F2933] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2E6B9E]"
+                          >
+                            <option value="">—</option>
+                            {ACTION_LETTERS.map((letter) => {
+                              const usedBy = selectedActionToQuestion[letter];
+                              const suffix = usedBy && usedBy !== q.number ? ` (Q${usedBy})` : '';
+                              return (
+                                <option key={letter} value={letter}>
+                                  {letter}
+                                  {suffix}
+                                </option>
+                              );
+                            })}
+                          </select>
+
+                          {isSubmitted && (
+                            <span className="shrink-0">
+                              {actionCorrect ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] dark:text-emerald-400" />
+                              ) : (
+                                <XCircle className="w-3.5 h-3.5 text-[#B91C1C] dark:text-rose-400" />
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        {actionWrong && (
+                          <p className="mt-0.5 text-[10px] font-bold text-[#B91C1C] dark:text-rose-300">
+                            Đúng: {q.correctAction}
+                          </p>
+                        )}
+                      </td>
+
+                      {/* Goal Cell */}
+                      <td
+                        className={`border border-[#E2E8F0] dark:border-slate-700 px-1.5 py-1.5 transition ${
+                          goalCorrect
+                            ? 'bg-[#DCFCE7] dark:bg-emerald-950/50'
+                            : goalWrong
+                            ? 'bg-[#FEE2E2] dark:bg-rose-950/50'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <select
+                            aria-label={`Question ${q.number} Goal`}
+                            value={row.goal}
+                            onChange={(e) =>
+                              handleSelectGoal(q.number, e.target.value as MatchGoalRoman | '')
+                            }
+                            className="w-full rounded-md border border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-slate-800 py-1 px-1.5 text-xs font-semibold text-[#1F2933] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2E6B9E]"
+                          >
+                            <option value="">—</option>
+                            {GOAL_ROMANS.map((roman) => {
+                              const usedBy = selectedGoalToQuestion[roman];
+                              const suffix = usedBy && usedBy !== q.number ? ` (Q${usedBy})` : '';
+                              return (
+                                <option key={roman} value={roman}>
+                                  {roman}
+                                  {suffix}
+                                </option>
+                              );
+                            })}
+                          </select>
+
+                          {isSubmitted && (
+                            <span className="shrink-0">
+                              {goalCorrect ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] dark:text-emerald-400" />
+                              ) : (
+                                <XCircle className="w-3.5 h-3.5 text-[#B91C1C] dark:text-rose-400" />
+                              )}
+                            </span>
+                          )}
+                        </div>
+                        {goalWrong && (
+                          <p className="mt-0.5 text-[10px] font-bold text-[#B91C1C] dark:text-rose-300">
+                            Đúng: {q.correctGoal}
+                          </p>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSubmit}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#1B365D] hover:bg-[#2E6B9E] dark:bg-sky-600 dark:hover:bg-sky-500 text-white font-bold text-xs sm:text-sm shadow-xs transition cursor-pointer"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Giải bài</span>
+          </button>
+
+          {isSubmitted && (
+            <div className="space-y-2 pt-1 border-t border-[#E2E8F0] dark:border-slate-700/80">
+              <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[#DCFCE7] dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 text-[#15803D] dark:text-emerald-300 text-xs font-bold">
+                <GraduationCap className="w-4 h-4 shrink-0" />
+                <span>
+                  {scoreStats.fullPairs}/5 câu · {scoreStats.correctCells}/10 ô · {scoreStats.scaledScore}/1.00
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={scrollToSolution}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2E6B9E]/40 dark:border-sky-500/50 bg-[#DBEAFE]/50 dark:bg-sky-950/50 hover:bg-[#DBEAFE] dark:hover:bg-sky-900/60 text-xs font-bold text-[#1B365D] dark:text-sky-300 transition cursor-pointer"
+              >
+                <span>Xem giải thích chi tiết</span>
+                <ArrowDown className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          <p className="text-[11px] italic text-[#475569] dark:text-slate-400">
+            Chọn trùng chữ cái ở câu khác sẽ tự động chuyển sang câu mới.
+          </p>
+        </section>
+      </div>
 
       {/* Detailed Solution & Explanation Panel (Visible after "Giải bài") */}
       {isSubmitted && (
-        <section className="space-y-4">
+        <section id="match-solution-section" className="space-y-4 scroll-mt-4">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-base sm:text-lg font-bold text-[#1B365D] dark:text-sky-200 flex items-center gap-2">
               <Lightbulb className="w-5 h-5 text-amber-500" />

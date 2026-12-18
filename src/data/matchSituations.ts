@@ -1,4 +1,6 @@
 import { MatchSituationSet } from '../types';
+import { MATCH_SITUATION_SETS_EXTRA_1 } from './matchSituationsExtra1';
+import { MATCH_SITUATION_SETS_EXTRA_2 } from './matchSituationsExtra2';
 
 export const MATCH_SITUATION_SETS: MatchSituationSet[] = [
   {
@@ -1307,4 +1309,6 @@ export const MATCH_SITUATION_SETS: MatchSituationSet[] = [
       },
     ],
   },
+  ...MATCH_SITUATION_SETS_EXTRA_1,
+  ...MATCH_SITUATION_SETS_EXTRA_2,
 ];

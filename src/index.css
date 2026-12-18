@@ -205,3 +205,13 @@ html.dark.has-video-bg .bg-white\/90:not(.wse-no-glass) {
 .rotate-y-180 {
   transform: rotateY(180deg);
 }
+
+/* Global RGB Highlighter cursor hints */
+html[data-highlight-mode="word"] [data-highlight-root="true"] *:not(button):not(input):not(textarea):not(select):not(a),
+html[data-highlight-mode="sentence"] [data-highlight-root="true"] *:not(button):not(input):not(textarea):not(select):not(a) {
+  cursor: cell;
+}
+
+html[data-highlight-mode="eraser"] [data-highlight-root="true"] *:not(button):not(input):not(textarea):not(select):not(a) {
+  cursor: crosshair;
+}
