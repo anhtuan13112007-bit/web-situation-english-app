@@ -401,6 +401,27 @@ export const StudyHub: React.FC<StudyHubProps> = ({
               Ôn viết {stats.mistakeWords} từ hay sai →
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => onNavigateTab('match-situation')}
+            className="px-3 py-1 rounded-full bg-[#FEF3C7] hover:bg-amber-200 text-[#B45309] text-xs font-semibold cursor-pointer transition"
+          >
+            Nối các tình huống (5 Đề) →
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('mcq-situations')}
+            className="px-3 py-1 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200 text-xs font-semibold cursor-pointer transition"
+          >
+            Trắc nghiệm Tình huống (30 câu) →
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('practice')}
+            className="px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-[#1B365D] dark:bg-slate-800 dark:text-sky-200 text-xs font-semibold cursor-pointer transition"
+          >
+            Luyện viết ASG (20 đề) →
+          </button>
         </div>
       </div>
 

@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
-import { ApiSettingsModal } from './components/ApiSettingsModal';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppearanceModal } from './components/AppearanceModal';
+import { ClassroomMcqMode } from './components/ClassroomMcqMode';
 import { GrammarLab } from './components/GrammarLab';
 import { Layout } from './components/Layout';
+import { MatchSituationMode } from './components/MatchSituationMode';
 import { PatternBank } from './components/PatternBank';
 import { PracticeWorkspace } from './components/PracticeWorkspace';
 import { SituationLibrary } from './components/SituationLibrary';
@@ -10,29 +12,34 @@ import { GRAMMAR_LESSONS } from './data/grammar';
 import { SITUATION_ITEMS } from './data/situations';
 import { VOCABULARY_ITEMS } from './data/vocabulary';
 import {
-  AiSettings,
+  AppearanceSettings,
   ExamRecord,
   StudyStreak,
-  SubmissionRecord,
   TabId,
   VocabMasteryStatus,
+  WritingDraftRecord,
 } from './types';
 import {
-  loadAiSettings,
+  loadAppearanceSettings,
   loadExamHistory,
   loadGrammarScores,
   loadMistakes,
   loadStudyStreak,
-  loadSubmissions,
   loadVocabMastery,
+  loadWritingDrafts,
   recordDailyActivity,
-  saveAiSettings,
+  saveAppearanceSettings,
   saveExamHistory,
   saveGrammarScores,
   saveMistakes,
-  saveSubmissions,
   saveVocabMastery,
+  saveWritingDrafts,
 } from './utils/storage';
+import {
+  clearVideoBackground,
+  loadVideoBackground,
+  saveVideoBackground,
+} from './utils/videoBgStorage';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('hub');
@@ -46,14 +53,97 @@ export const App: React.FC = () => {
   );
   const [mistakes, setMistakes] = useState<Record<string, number>>(() => loadMistakes());
   const [examHistory, setExamHistory] = useState<ExamRecord[]>(() => loadExamHistory());
-  const [submissions, setSubmissions] = useState<SubmissionRecord[]>(() => loadSubmissions());
-  const [aiSettings, setAiSettings] = useState<AiSettings>(() => loadAiSettings());
+  const [drafts, setDrafts] = useState<WritingDraftRecord[]>(() => loadWritingDrafts());
+  const [appearance, setAppearance] = useState<AppearanceSettings>(() =>
+    loadAppearanceSettings()
+  );
   const [streak, setStreak] = useState<StudyStreak>(() => loadStudyStreak());
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
 
-  const touchStreak = () => {
+  const [videoBgUrl, setVideoBgUrl] = useState<string | null>(null);
+  const [videoFileName, setVideoFileName] = useState<string | null>(null);
+  const activeVideoUrlRef = useRef<string | null>(null);
+
+  const replaceVideoObjectUrl = useCallback((nextUrl: string | null) => {
+    if (activeVideoUrlRef.current) {
+      URL.revokeObjectURL(activeVideoUrlRef.current);
+    }
+    activeVideoUrlRef.current = nextUrl;
+    setVideoBgUrl(nextUrl);
+  }, []);
+
+  // Load persisted 4K background video from IndexedDB on startup
+  useEffect(() => {
+    let cancelled = false;
+    loadVideoBackground()
+      .then((stored) => {
+        if (cancelled || !stored) return;
+        const url = URL.createObjectURL(stored.blob);
+        replaceVideoObjectUrl(url);
+        setVideoFileName(stored.name);
+      })
+      .catch(() => {
+        // Ignore storage read issues
+      });
+
+    return () => {
+      cancelled = true;
+      if (activeVideoUrlRef.current) {
+        URL.revokeObjectURL(activeVideoUrlRef.current);
+        activeVideoUrlRef.current = null;
+      }
+    };
+  }, [replaceVideoObjectUrl]);
+
+  // Sync Dark Mode, video-bg glass mode, and CSS blur token on <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', appearance.darkMode);
+    root.classList.toggle('has-video-bg', Boolean(videoBgUrl));
+    root.style.setProperty('--video-glass-blur', `${appearance.videoGlassBlur}px`);
+  }, [appearance.darkMode, appearance.videoGlassBlur, videoBgUrl]);
+
+  const touchStreak = useCallback(() => {
     setStreak(recordDailyActivity());
-  };
+  }, []);
+
+  const handleUpdateAppearance = useCallback((patch: Partial<AppearanceSettings>) => {
+    setAppearance((prev) => {
+      const next = { ...prev, ...patch };
+      saveAppearanceSettings(next);
+      return next;
+    });
+  }, []);
+
+  const handleSelectVideoFile = useCallback(
+    async (file: File) => {
+      const url = URL.createObjectURL(file);
+      replaceVideoObjectUrl(url);
+      setVideoFileName(file.name);
+      handleUpdateAppearance({ videoPaused: false });
+      await saveVideoBackground(file);
+    },
+    [handleUpdateAppearance, replaceVideoObjectUrl]
+  );
+
+  const handleClearVideo = useCallback(async () => {
+    replaceVideoObjectUrl(null);
+    setVideoFileName(null);
+    await clearVideoBackground();
+  }, [replaceVideoObjectUrl]);
+
+  const handleToggleZenMode = useCallback(() => {
+    setAppearance((prev) => {
+      const currentlyZen = prev.sidebarCollapsed && prev.headerCollapsed;
+      const next: AppearanceSettings = {
+        ...prev,
+        sidebarCollapsed: !currentlyZen,
+        headerCollapsed: !currentlyZen,
+      };
+      saveAppearanceSettings(next);
+      return next;
+    });
+  }, []);
 
   const handleUpdateVocabMastery = (wordId: string, status: VocabMasteryStatus) => {
     setVocabMastery((prev) => {
@@ -92,26 +182,21 @@ export const App: React.FC = () => {
     touchStreak();
   };
 
-  const handleAddSubmission = (record: SubmissionRecord) => {
-    setSubmissions((prev) => {
-      const next = [record, ...prev].slice(0, 30);
-      saveSubmissions(next);
+  const handleSaveDraft = (record: WritingDraftRecord) => {
+    setDrafts((prev) => {
+      const next = [record, ...prev].slice(0, 40);
+      saveWritingDrafts(next);
       return next;
     });
     touchStreak();
   };
 
-  const handleDeleteSubmission = (id: string) => {
-    setSubmissions((prev) => {
+  const handleDeleteDraft = (id: string) => {
+    setDrafts((prev) => {
       const next = prev.filter((item) => item.id !== id);
-      saveSubmissions(next);
+      saveWritingDrafts(next);
       return next;
     });
-  };
-
-  const handleSaveSettings = (next: AiSettings) => {
-    setAiSettings(next);
-    saveAiSettings(next);
   };
 
   const handlePracticeSituation = (situationId: string) => {
@@ -126,13 +211,13 @@ export const App: React.FC = () => {
     const completedGrammar = GRAMMAR_LESSONS.filter(
       (lesson) => (grammarScores[lesson.id] ?? 0) >= 3
     ).length;
-    const practicedSituations = new Set(submissions.map((s) => s.situationId)).size;
+    const practicedSituations = new Set(drafts.map((s) => s.situationId)).size;
 
     const totalMilestones = VOCABULARY_ITEMS.length + GRAMMAR_LESSONS.length + 5;
     const achieved =
       masteredVocab + completedGrammar + Math.min(5, practicedSituations);
     return Math.min(100, Math.round((achieved / totalMilestones) * 100));
-  }, [vocabMastery, grammarScores, submissions]);
+  }, [vocabMastery, grammarScores, drafts]);
 
   return (
     <>
@@ -141,8 +226,11 @@ export const App: React.FC = () => {
         onTabChange={setActiveTab}
         progressPercent={progressPercent}
         streak={streak}
-        aiSettings={aiSettings}
-        onOpenSettings={() => setSettingsOpen(true)}
+        appearance={appearance}
+        hasVideoBg={Boolean(videoBgUrl)}
+        videoBgUrl={videoBgUrl}
+        onUpdateAppearance={handleUpdateAppearance}
+        onOpenAppearance={() => setAppearanceOpen(true)}
       >
         {activeTab === 'hub' && (
           <StudyHub
@@ -169,25 +257,36 @@ export const App: React.FC = () => {
           <SituationLibrary onPracticeSituation={handlePracticeSituation} />
         )}
 
+        {activeTab === 'match-situation' && (
+          <MatchSituationMode onActivity={touchStreak} />
+        )}
+
+        {activeTab === 'mcq-situations' && (
+          <ClassroomMcqMode onActivity={touchStreak} />
+        )}
+
         {activeTab === 'practice' && (
           <PracticeWorkspace
             selectedSituationId={selectedSituationId}
             onSelectSituationId={setSelectedSituationId}
-            aiSettings={aiSettings}
-            onOpenSettings={() => setSettingsOpen(true)}
-            submissions={submissions}
-            onAddSubmission={handleAddSubmission}
-            onDeleteSubmission={handleDeleteSubmission}
+            drafts={drafts}
+            onSaveDraft={handleSaveDraft}
+            onDeleteDraft={handleDeleteDraft}
+            onToggleZenMode={handleToggleZenMode}
+            isZenMode={appearance.sidebarCollapsed && appearance.headerCollapsed}
           />
         )}
       </Layout>
 
-      <ApiSettingsModal
-        key={settingsOpen ? 'open' : 'closed'}
-        isOpen={settingsOpen}
-        settings={aiSettings}
-        onSave={handleSaveSettings}
-        onClose={() => setSettingsOpen(false)}
+      <AppearanceModal
+        isOpen={appearanceOpen}
+        appearance={appearance}
+        videoFileName={videoFileName}
+        hasVideoBg={Boolean(videoBgUrl)}
+        onUpdateAppearance={handleUpdateAppearance}
+        onSelectVideoFile={handleSelectVideoFile}
+        onClearVideo={handleClearVideo}
+        onClose={() => setAppearanceOpen(false)}
       />
     </>
   );

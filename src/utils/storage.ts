@@ -1,21 +1,29 @@
 import {
-  AiSettings,
+  AppearanceSettings,
   ExamRecord,
   StudyStreak,
-  SubmissionRecord,
   VocabMasteryStatus,
+  WritingDraftRecord,
 } from '../types';
-import { DEFAULT_AI_SETTINGS } from '../services/aiGrader';
 
 const KEYS = {
   VOCAB_MASTERY: 'wse_vocab_mastery_v1',
   GRAMMAR_SCORES: 'wse_grammar_scores_v1',
-  SUBMISSIONS: 'wse_submissions_v1',
-  AI_SETTINGS: 'wse_ai_settings_v1',
+  WRITING_DRAFTS: 'wse_writing_drafts_v2',
+  APPEARANCE: 'wse_appearance_v1',
   STREAK: 'wse_study_streak_v1',
   MISTAKES: 'wse_mistakes_v1',
   EXAM_HISTORY: 'wse_exam_history_v1',
 } as const;
+
+export const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettings = {
+  darkMode: false,
+  sidebarCollapsed: false,
+  headerCollapsed: false,
+  videoOverlayOpacity: 0.45,
+  videoGlassBlur: 10,
+  videoPaused: false,
+};
 
 function readJson<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
@@ -53,21 +61,21 @@ export function saveGrammarScores(data: Record<string, number>): void {
   writeJson(KEYS.GRAMMAR_SCORES, data);
 }
 
-export function loadSubmissions(): SubmissionRecord[] {
-  return readJson<SubmissionRecord[]>(KEYS.SUBMISSIONS, []);
+export function loadWritingDrafts(): WritingDraftRecord[] {
+  return readJson<WritingDraftRecord[]>(KEYS.WRITING_DRAFTS, []);
 }
 
-export function saveSubmissions(records: SubmissionRecord[]): void {
-  writeJson(KEYS.SUBMISSIONS, records);
+export function saveWritingDrafts(records: WritingDraftRecord[]): void {
+  writeJson(KEYS.WRITING_DRAFTS, records);
 }
 
-export function loadAiSettings(): AiSettings {
-  const saved = readJson<Partial<AiSettings>>(KEYS.AI_SETTINGS, {});
-  return { ...DEFAULT_AI_SETTINGS, ...saved };
+export function loadAppearanceSettings(): AppearanceSettings {
+  const saved = readJson<Partial<AppearanceSettings>>(KEYS.APPEARANCE, {});
+  return { ...DEFAULT_APPEARANCE_SETTINGS, ...saved };
 }
 
-export function saveAiSettings(settings: AiSettings): void {
-  writeJson(KEYS.AI_SETTINGS, settings);
+export function saveAppearanceSettings(settings: AppearanceSettings): void {
+  writeJson(KEYS.APPEARANCE, settings);
 }
 
 export function loadMistakes(): Record<string, number> {

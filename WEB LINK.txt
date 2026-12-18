@@ -1,0 +1,2 @@
+GitHub Pages: https://anhtuan13112007-bit.github.io/web-situation-english-app/
+Vercel: https://web-situation-english-app.vercel.app

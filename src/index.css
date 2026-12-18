@@ -1,10 +1,12 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --color-navy: #1B365D;
   --color-accent: #2E6B9E;
   --color-canvas: #F5F7FA;
   --color-surface: #FFFFFF;
+  --color-surface-elevated: #F8FAFC;
   --color-border: #E2E8F0;
   --color-text: #1F2933;
   --color-muted: #475569;
@@ -16,14 +18,172 @@
   --color-success-bg: #DCFCE7;
   --color-error: #B91C1C;
   --color-error-bg: #FEE2E2;
+  --video-glass-blur: 10px;
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-navy: #93C5FD;
+  --color-accent: #60A5FA;
+  --color-canvas: #0B1120;
+  --color-surface: #111827;
+  --color-surface-elevated: #162033;
+  --color-border: #1E293B;
+  --color-text: #F1F5F9;
+  --color-muted: #94A3B8;
+  --color-info: #93C5FD;
+  --color-info-bg: rgba(30, 58, 138, 0.35);
+  --color-warning: #FBBF24;
+  --color-warning-bg: rgba(120, 53, 15, 0.35);
+  --color-success: #4ADE80;
+  --color-success-bg: rgba(20, 83, 45, 0.35);
+  --color-error: #FCA5A5;
+  --color-error-bg: rgba(127, 29, 29, 0.35);
 }
 
 body {
   font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--color-canvas);
   color: var(--color-text);
+  transition: background-color 200ms ease, color 200ms ease;
 }
 
+/* ============================================================================
+   Obsidian Dark Mode Overrides for Legacy Components
+   ============================================================================ */
+html.dark .bg-white:not([class*="dark:bg-"]),
+html.dark .bg-white\/95:not([class*="dark:bg-"]),
+html.dark .bg-white\/90:not([class*="dark:bg-"]) {
+  background-color: #111827;
+}
+
+html.dark .bg-\[\#F5F7FA\]:not([class*="dark:bg-"]) {
+  background-color: #0B1120;
+}
+
+html.dark .bg-slate-50:not([class*="dark:bg-"]) {
+  background-color: #162033;
+}
+
+html.dark .bg-slate-100:not([class*="dark:bg-"]) {
+  background-color: #1E293B;
+}
+
+html.dark .bg-slate-200:not([class*="dark:bg-"]) {
+  background-color: #334155;
+}
+
+html.dark .hover\:bg-\[\#F5F7FA\]:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover,
+html.dark .hover\:bg-slate-100:not([class*="dark:hover:bg-"]):hover {
+  background-color: #1E293B;
+}
+
+html.dark .text-\[\#1B365D\]:not([class*="dark:text-"]) {
+  color: #93C5FD;
+}
+
+html.dark .text-\[\#2E6B9E\]:not([class*="dark:text-"]) {
+  color: #60A5FA;
+}
+
+html.dark .text-\[\#1F2933\]:not([class*="dark:text-"]),
+html.dark .text-slate-700:not([class*="dark:text-"]),
+html.dark .text-slate-800:not([class*="dark:text-"]),
+html.dark .text-slate-900:not([class*="dark:text-"]) {
+  color: #F1F5F9;
+}
+
+html.dark .text-\[\#475569\]:not([class*="dark:text-"]),
+html.dark .text-slate-500:not([class*="dark:text-"]),
+html.dark .text-slate-600:not([class*="dark:text-"]) {
+  color: #94A3B8;
+}
+
+html.dark .border-\[\#E2E8F0\]:not([class*="dark:border-"]),
+html.dark .border-slate-200:not([class*="dark:border-"]) {
+  border-color: #1E293B;
+}
+
+html.dark .border-slate-300:not([class*="dark:border-"]) {
+  border-color: #334155;
+}
+
+html.dark [class*="bg-[#DBEAFE]"]:not([class*="dark:bg-"]) {
+  background-color: rgba(30, 58, 138, 0.34);
+}
+
+html.dark [class*="bg-[#FEF3C7]"]:not([class*="dark:bg-"]) {
+  background-color: rgba(120, 53, 15, 0.34);
+}
+
+html.dark [class*="bg-[#DCFCE7]"]:not([class*="dark:bg-"]) {
+  background-color: rgba(20, 83, 45, 0.34);
+}
+
+html.dark [class*="bg-[#FEE2E2]"]:not([class*="dark:bg-"]) {
+  background-color: rgba(127, 29, 29, 0.34);
+}
+
+html.dark .text-\[\#1D4ED8\]:not([class*="dark:text-"]) {
+  color: #93C5FD;
+}
+
+html.dark .text-\[\#15803D\]:not([class*="dark:text-"]) {
+  color: #4ADE80;
+}
+
+html.dark .text-\[\#B45309\]:not([class*="dark:text-"]) {
+  color: #FBBF24;
+}
+
+html.dark .text-\[\#B91C1C\]:not([class*="dark:text-"]) {
+  color: #FCA5A5;
+}
+
+html.dark input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
+html.dark textarea,
+html.dark select {
+  background-color: #0F172A;
+  color: #F1F5F9;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748B;
+}
+
+/* ============================================================================
+   4K Video Background Glassmorphism Mode
+   ============================================================================ */
+html.has-video-bg,
+html.has-video-bg body,
+html.has-video-bg .wse-app-shell {
+  background-color: transparent !important;
+}
+
+html.has-video-bg .wse-glass-surface,
+html.has-video-bg .bg-white:not(.wse-no-glass),
+html.has-video-bg .bg-white\/95:not(.wse-no-glass),
+html.has-video-bg .bg-white\/90:not(.wse-no-glass) {
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(var(--video-glass-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--video-glass-blur, 10px));
+}
+
+html.dark.has-video-bg .wse-glass-surface,
+html.dark.has-video-bg .bg-white:not(.wse-no-glass),
+html.dark.has-video-bg .bg-white\/95:not(.wse-no-glass),
+html.dark.has-video-bg .bg-white\/90:not(.wse-no-glass) {
+  background-color: rgba(15, 23, 42, 0.78) !important;
+  backdrop-filter: blur(var(--video-glass-blur, 10px));
+  -webkit-backdrop-filter: blur(var(--video-glass-blur, 10px));
+}
+
+/* ============================================================================
+   Typography & 3D Card Utilities
+   ============================================================================ */
 .ipa-text {
   font-family: 'Inter', 'Plus Jakarta Sans', 'DejaVu Sans', sans-serif;
   letter-spacing: 0.01em;

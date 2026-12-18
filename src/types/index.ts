@@ -1,4 +1,11 @@
-export type TabId = 'hub' | 'patterns' | 'grammar' | 'situations' | 'practice';
+export type TabId =
+  | 'hub'
+  | 'patterns'
+  | 'grammar'
+  | 'situations'
+  | 'match-situation'
+  | 'mcq-situations'
+  | 'practice';
 
 export type StudyModeId =
   | 'overview'
@@ -109,60 +116,124 @@ export interface SituationItem {
   suggestedPatternIds: string[];
 }
 
-export type AiMode = 'byok' | 'proxy';
-export type AiProvider = 'gemini' | 'groq';
-
-export interface AiSettings {
-  mode: AiMode;
-  provider: AiProvider;
-  geminiApiKey: string;
-  geminiModel: string;
-  groqApiKey: string;
-  groqModel: string;
-}
-
 export interface PracticeFrame {
   action: string;
   saying: string;
   goal: string;
 }
 
-export interface GrammarFix {
-  original: string;
-  corrected: string;
-  reasonVi: string;
-}
-
-export interface GradingResult {
-  overallScore: number;
-  scores: {
-    action: number;
-    saying: number;
-    goal: number;
-    language: number;
-  };
-  strengths: string[];
-  improvements: string[];
-  grammarFixes: GrammarFix[];
-  improvedSample: {
-    action: string;
-    saying: string;
-    goal: string;
-  };
-  summaryVi: string;
-  usedFallbackModel?: string;
-}
-
-export interface SubmissionRecord {
+export interface WritingDraftRecord {
   id: string;
   createdAt: string;
   situationId: string;
   situationTitle: string;
   promptEn: string;
   frames: PracticeFrame[];
-  provider: AiProvider;
-  modelUsed: string;
-  result: GradingResult;
+}
+
+export interface AppearanceSettings {
+  darkMode: boolean;
+  sidebarCollapsed: boolean;
+  headerCollapsed: boolean;
+  videoOverlayOpacity: number;
+  videoGlassBlur: number;
+  videoPaused: boolean;
+}
+
+export type MatchActionLetter = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G';
+export type MatchGoalRoman = 'I' | 'II' | 'III' | 'IV' | 'V' | 'VI' | 'VII';
+
+export interface NotableVocabItem {
+  word: string;
+  ipa: string;
+  meaningVi: string;
+}
+
+export interface NotableGrammarItem {
+  structure: string;
+  usageVi: string;
+}
+
+export interface MatchSituationQuestion {
+  number: 1 | 2 | 3 | 4 | 5;
+  sourceSituationId?: string;
+  promptEn: string;
+  promptVi: string;
+  correctAction: MatchActionLetter;
+  correctGoal: MatchGoalRoman;
+  contextAnalysisVi: string;
+  pedagogicalBehaviorVi: string;
+  whyCorrectVi: string;
+  notableVocab: NotableVocabItem[];
+  notableGrammar: NotableGrammarItem[];
+}
+
+export interface MatchSituationSet {
+  id: string;
+  titleVi: string;
+  badgeVi: string;
+  sourceType: 'from-practice' | 'generated';
+  descriptionVi: string;
+  questions: MatchSituationQuestion[];
+  actions: Record<MatchActionLetter, { textEn: string; textVi: string; mismatchNoteVi: string }>;
+  goals: Record<MatchGoalRoman, { textEn: string; textVi: string; mismatchNoteVi: string }>;
+}
+
+export type AsgPart = 'A' | 'S' | 'G';
+
+export interface McqType1Item {
+  id: string;
+  code: string;
+  topic: SituationTopic;
+  promptEn: string;
+  promptVi: string;
+  action: string;
+  saying: string;
+  goal: string;
+  flawedPart: AsgPart;
+  flawReasonVi: string;
+  modelCorrectedEn: string;
+  modelExplanationVi: string;
+  notableVocab: NotableVocabItem[];
+  notableGrammar: NotableGrammarItem[];
+}
+
+export interface McqType2Item {
+  id: string;
+  code: string;
+  topic: SituationTopic;
+  situationEn: string;
+  situationVi: string;
+  teacherHandlingEn: string;
+  teacherHandlingVi: string;
+  verdict: 'suitable' | 'unsuitable';
+  explanationVi: string;
+  sampleExplanationsEn: string[];
+  notableVocab: NotableVocabItem[];
+  notableGrammar: NotableGrammarItem[];
+}
+
+export interface McqType3Option {
+  letter: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+  textEn: string;
+  textVi: string;
+  isCorrect: boolean;
+  reasonVi: string;
+}
+
+export interface McqType3Item {
+  id: string;
+  code: string;
+  topic: SituationTopic;
+  promptEn: string;
+  promptVi: string;
+  missingPart: 'action' | 'saying';
+  givenActionOrSayingEn: string;
+  givenGoalEn: string;
+  requiredCount: 2 | 3;
+  options: McqType3Option[];
+  summaryExplanationVi: string;
+  notableVocab: NotableVocabItem[];
 }
 
 export interface StudyStreak {
